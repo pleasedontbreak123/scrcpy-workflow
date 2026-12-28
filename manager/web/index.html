@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
   <title>Scrcpy Manager</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <script src="theme.js"></script>
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
 </head>
@@ -13,9 +13,7 @@
   <div class="app-shell">
     <header class="topbar headerbar">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
-          <span></span><span></span><span></span><span></span>
-        </div>
+        <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
         <div class="brand-copy">
           <h1>Scrcpy Manager</h1>
           <span class="app-subtitle">本地设备协调</span>
@@ -24,6 +22,14 @@
       <div class="topbar-meta">
         <span id="supervisor-pill" class="pill pill-muted">守护程序检测中</span>
         <span id="scrcpy-pill" class="pill pill-muted">Scrcpy 未运行</span>
+        <div class="theme-toggle" role="group" aria-label="主题">
+          <button type="button" data-theme-choice="light" title="浅色主题" aria-label="浅色主题">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          </button>
+          <button type="button" data-theme-choice="dark" title="深色主题" aria-label="深色主题">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 15.2A9 9 0 0 1 8.8 3.2a9 9 0 1 0 12 12Z"/></svg>
+          </button>
+        </div>
         <button class="icon-button" data-action="refresh" title="刷新状态" aria-label="刷新状态">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
         </button>
@@ -34,26 +40,26 @@
       <aside class="sidebar" aria-label="主导航">
         <nav class="sidebar-nav">
           <p class="sidebar-heading">管理</p>
-          <a class="sidebar-item active" href="#hero">
+          <button type="button" class="sidebar-item active" data-view="overview" aria-current="page">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
             <span>概览</span>
-          </a>
-          <a class="sidebar-item" href="#phone-card">
+          </button>
+          <button type="button" class="sidebar-item" data-view="phone">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg>
             <span>配对手机</span>
-          </a>
-          <a class="sidebar-item" href="#network-card">
+          </button>
+          <button type="button" class="sidebar-item" data-view="network">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.86a10 10 0 0 1 14 0"/><path d="M8.5 16.43a5 5 0 0 1 7 0"/></svg>
             <span>信任网络</span>
-          </a>
-          <a class="sidebar-item" href="#engine-card">
+          </button>
+          <button type="button" class="sidebar-item" data-view="engine">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></svg>
             <span>Scrcpy 引擎</span>
-          </a>
-          <a class="sidebar-item" href="#activity-card">
+          </button>
+          <button type="button" class="sidebar-item" data-view="activity">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>
             <span>运行记录</span>
-          </a>
+          </button>
         </nav>
         <div class="sidebar-note">
           <span class="sidebar-note-dot"></span>
@@ -61,15 +67,23 @@
         </div>
       </aside>
 
-      <div class="main-view">
-        <section id="hero" class="card hero overview"></section>
-        <main class="dashboard">
-          <section id="phone-card" class="card span-left"></section>
-          <section id="network-card" class="card span-right"></section>
-          <section id="engine-card" class="card span-left engine-card"></section>
-          <section id="activity-card" class="card span-right activity-card"></section>
-        </main>
-      </div>
+      <main class="main-view">
+        <section id="view-overview" class="app-view active" data-view-panel="overview">
+          <div id="hero"></div>
+        </section>
+        <section id="view-phone" class="app-view" data-view-panel="phone" hidden>
+          <div id="phone-card"></div>
+        </section>
+        <section id="view-network" class="app-view" data-view-panel="network" hidden>
+          <div id="network-card"></div>
+        </section>
+        <section id="view-engine" class="app-view" data-view-panel="engine" hidden>
+          <div id="engine-card"></div>
+        </section>
+        <section id="view-activity" class="app-view" data-view-panel="activity" hidden>
+          <div id="activity-card"></div>
+        </section>
+      </main>
     </div>
 
     <footer class="statusbar footer">

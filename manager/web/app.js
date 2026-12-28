@@ -72,22 +72,47 @@
     const runtime = status.supervisor?.status || {};
     const phone = status.phone;
     const summary = statusLabel(status);
+    const tone = summary.tone === 'good' ? 'tag-good' : summary.tone === 'warn' || summary.tone === 'danger' ? 'tag-warn' : '';
     const deviceName = phone ? `${phone.manufacturer} ${phone.model}`.trim() : status.config.deviceSerial ? '已绑定手机离线' : '尚未绑定手机';
     const networkName = phone?.wifiSsid || runtime.ssid || '等待网络';
-    const session = runtime.paused ? '已暂停' : runningText(status);
+    const networkDetail = phone?.wifiIp || runtime.subnet || '没有可用的 Wi‑Fi 状态';
+    const session = runtime.paused ? '自动控制已暂停' : runningText(status);
+    const daemon = status.supervisor?.running ? `PID ${runtime.supervisor_pid || '—'} · 本地守护程序在线` : '守护程序未运行';
     el('hero').innerHTML = `
-      <div class="hero-copy">
-        <div class="hero-kicker">设备概览</div>
-        <h2 class="hero-title">${escapeHtml(summary.text)}</h2>
-        <p>官方 Scrcpy v5.2 负责画面与控制；本地 Rust 守护程序负责发现、可信网络校验与自动启动。所有协调均发生在这台电脑上。</p>
+      <div class="view-heading">
+        <div><h2>概览</h2><p>查看手机、可信网络和 Scrcpy 会话的当前状态。</p></div>
+        <span class="tag ${tone}">${escapeHtml(summary.text)}</span>
       </div>
-      <div class="hero-stats">
-        <div class="stat"><span class="stat-label">手机</span><strong class="stat-value" title="${escapeHtml(deviceName)}">${escapeHtml(deviceName)}</strong></div>
-        <div class="stat"><span class="stat-label">信任网络</span><strong class="stat-value" title="${escapeHtml(networkName)}">${escapeHtml(networkName)}</strong></div>
-        <div class="stat"><span class="stat-label">会话</span><strong class="stat-value">${escapeHtml(session)}</strong></div>
+      <div class="overview-list">
+        <div class="overview-row">
+          <div class="overview-row-icon">${icons.phone}</div>
+          <div class="overview-row-copy"><span class="overview-row-label">配对手机</span><strong class="overview-row-value">${escapeHtml(deviceName)}</strong><span class="overview-row-detail">${phone ? `HW ${escapeHtml(phone.hardwareSerial)} · Android ${escapeHtml(phone.android)} · 电量 ${phone.battery ?? '—'}%` : '等待已绑定设备'}</span></div>
+          <span class="tag ${phone?.connected === false ? 'tag-warn' : phone ? 'tag-good' : ''}">${phone ? '在线' : '离线'}</span>
+        </div>
+        <div class="overview-row">
+          <div class="overview-row-icon">${icons.network}</div>
+          <div class="overview-row-copy"><span class="overview-row-label">可信网络</span><strong class="overview-row-value">${escapeHtml(networkName)}</strong><span class="overview-row-detail">${escapeHtml(networkDetail)}</span></div>
+          <span class="tag ${phone?.networkTrusted ? 'tag-good' : 'tag-warn'}">${phone?.networkTrusted ? '可信' : '未确认'}</span>
+        </div>
+        <div class="overview-row">
+          <div class="overview-row-icon">${icons.engine}</div>
+          <div class="overview-row-copy"><span class="overview-row-label">Scrcpy 会话</span><strong class="overview-row-value">${escapeHtml(session)}</strong><span class="overview-row-detail">${runtime.scrcpy_pid ? `官方 Scrcpy ${escapeHtml(status.core.version)} · PID ${runtime.scrcpy_pid}` : `官方 Scrcpy ${escapeHtml(status.core.version)} 正在待机`}</span></div>
+          <span class="tag ${runtime.scrcpy_pid ? 'tag-good' : ''}">${runtime.scrcpy_pid ? '运行中' : '待机'}</span>
+        </div>
+        <div class="overview-row">
+          <div class="overview-row-icon">${icons.activity}</div>
+          <div class="overview-row-copy"><span class="overview-row-label">本地守护程序</span><strong class="overview-row-value">${status.supervisor?.running ? '自动连接服务正常' : '自动连接服务离线'}</strong><span class="overview-row-detail">${escapeHtml(daemon)} · ${escapeHtml(status.core.sourcePath)} ${escapeHtml(status.core.version)}</span></div>
+          <span class="tag ${status.supervisor?.running ? 'tag-good' : 'tag-warn'}">${status.supervisor?.running ? '在线' : '离线'}</span>
+        </div>
+      </div>
+      <div class="overview-actions">
+        <button class="btn btn-primary" data-view-target="phone">管理手机</button>
+        <button class="btn" data-view-target="network">查看网络</button>
+        <button class="btn" data-view-target="engine">引擎设置</button>
+        ${runtime.paused ? '<button class="btn" data-supervisor="resume">恢复自动控制</button>' : '<button class="btn" data-supervisor="pause">暂停自动控制</button>'}
+        <button class="btn" data-supervisor="restart">重启 Scrcpy</button>
       </div>`;
   }
-
   function runningText(status) {
     const pid = status.supervisor?.status?.scrcpy_pid;
     return pid ? `运行中 · PID ${pid}` : '待机';
@@ -289,12 +314,31 @@
     }
   });
 
-  document.addEventListener('click', (event) => {
-    const item = event.target.closest('.sidebar-item');
-    if (!item) return;
-    document.querySelectorAll('.sidebar-item').forEach((entry) => entry.classList.remove('active'));
-    item.classList.add('active');
-  });
+  function activateView(view) {
+    document.querySelectorAll('.sidebar-item').forEach((item) => {
+      const active = item.dataset.view === view;
+      item.classList.toggle('active', active);
+      if (active) item.setAttribute('aria-current', 'page');
+      else item.removeAttribute('aria-current');
+    });
+    document.querySelectorAll('[data-view-panel]').forEach((panel) => {
+      const active = panel.dataset.viewPanel === view;
+      panel.hidden = !active;
+      panel.classList.toggle('active', active);
+    });
+    document.querySelector('.main-view')?.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
+  function applyTheme(theme) {
+    const normalized = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.dataset.theme = normalized;
+    localStorage.setItem('scrcpy-manager-theme', normalized);
+    document.querySelectorAll('[data-theme-choice]').forEach((button) => {
+      const active = button.dataset.themeChoice === normalized;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
   document.addEventListener('submit', (event) => {
     if (event.target.id !== 'settings-form') return;
     event.preventDefault();
@@ -315,6 +359,18 @@
     const button = event.target.closest('button');
     if (!button) return;
 
+    if (button.dataset.themeChoice) {
+      applyTheme(button.dataset.themeChoice);
+      return;
+    }
+    if (button.dataset.viewTarget) {
+      activateView(button.dataset.viewTarget);
+      return;
+    }
+    if (button.dataset.view) {
+      activateView(button.dataset.view);
+      return;
+    }
     if (button.dataset.supervisor) {
       const action = button.dataset.supervisor;
       const messages = {
@@ -345,6 +401,8 @@
     }
   });
 
+  activateView('overview');
+  applyTheme(document.documentElement.dataset.theme || 'light');
   refresh();
   setInterval(() => { if (!document.hidden) refresh(); }, 2500);
 })();
