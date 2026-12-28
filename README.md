@@ -107,4 +107,5 @@ Tauri 使用系统 WebView2。当前锁文件将 `cargo-platform` 固定为 `0.3
 
 ## Product roadmap
 
+- [v2.0 Companion roadmap](docs/ROADMAP_V2.md)
 - [PhoneFS v2 requirement note](docs/requirements/PHONEFS.md)

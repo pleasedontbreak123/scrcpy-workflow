@@ -1,6 +1,6 @@
 # PhoneFS v2 Requirement Note
 
-- Status: Proposed / backlog
+- Status: Approved for v2.0 planning (see `docs/ROADMAP_V2.md`)
 - Recorded: 2026-12-28
 - Target: future v2 major upgrade
 - Implementation status: not started
@@ -102,3 +102,7 @@ Copying, opening, saving, renaming, creating directories, and deleting should ha
 - Is a required Android Companion App acceptable?
 - Initial protocol: SMB3 validation prototype versus immediately building the self-maintained mTLS/WinFsp stack?
 - Default mount point: drive letter `P:` versus an Explorer virtual folder.
+
+## Decision baseline
+
+The v2.0 decisions in docs/ROADMAP_V2.md supersede the open questions in this initial note. PhoneFS uses the shared Android Companion identity and direct mTLS transport, mounts through WinFsp as P:, and does not use ADB for file data.
