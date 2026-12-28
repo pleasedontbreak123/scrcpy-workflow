@@ -104,3 +104,7 @@ Tauri 使用系统 WebView2。当前锁文件将 `cargo-platform` 固定为 `0.3
 - 默认关闭自动剪贴板和音频。
 - 管理命令通过项目内 `state/command.txt` 传递，仅本机用户可写。
 - 手机端仍需在可信网络上允许无线调试，并开启 HyperOS“USB 调试（安全设置）”以支持输入注入。
+
+## Product roadmap
+
+- [PhoneFS v2 requirement note](docs/requirements/PHONEFS.md)
