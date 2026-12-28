@@ -384,8 +384,9 @@ fn trusted_phone_network(
     let route = run_adb(config, &["-s", adb_serial, "shell", "ip", "route"])?;
     let subnet = route
         .lines()
-        .filter_map(|line| line.split_whitespace().next())
-        .find(|token| token.contains('/') && token.contains('.'))
+        .find(|line| line.split_whitespace().any(|token| token.contains("wlan")))
+        .and_then(|line| line.split_whitespace().next())
+        .filter(|token| token.contains('/') && token.contains('.'))
         .map(str::to_string);
 
     let trusted = match (&ssid, &subnet) {

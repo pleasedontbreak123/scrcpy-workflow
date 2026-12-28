@@ -301,6 +301,14 @@ fn parse_battery(battery: &str) -> Option<u64> {
     })
 }
 
+fn parse_wlan_subnet(route: &str) -> Option<String> {
+    route
+        .lines()
+        .find(|line| line.split_whitespace().any(|token| token.contains("wlan")))
+        .and_then(|line| line.split_whitespace().next())
+        .filter(|token| token.contains('/') && token.contains('.'))
+        .map(str::to_string)
+}
 fn probe_phone(root: &Path, config: &WorkflowConfig, adb_serial: &str) -> Value {
     let script = "echo __SCRCPY_HARDWARE__; getprop ro.serialno; echo __SCRCPY_MANUFACTURER__; getprop ro.product.manufacturer; echo __SCRCPY_MODEL__; getprop ro.product.model; echo __SCRCPY_ANDROID__; getprop ro.build.version.release; echo __SCRCPY_BATTERY__; dumpsys battery; echo __SCRCPY_WIFI__; cmd wifi status; echo __SCRCPY_ROUTE__; ip route";
     let output = adb_output(root, config, &["-s", adb_serial, "shell", script]).unwrap_or_default();
@@ -325,11 +333,7 @@ fn probe_phone(root: &Path, config: &WorkflowConfig, adb_serial: &str) -> Value 
     let route = section(&output, "__SCRCPY_ROUTE__", None);
     let ssid = parse_ssid(wifi);
     let ip = parse_ip(wifi);
-    let subnet = route
-        .lines()
-        .filter_map(|line| line.split_whitespace().next())
-        .find(|token| token.contains('/') && token.contains('.'))
-        .map(str::to_string);
+    let subnet = parse_wlan_subnet(route);
     let trusted = match (&ssid, &subnet) {
         (Some(ssid), Some(subnet)) => config
             .trusted_networks
@@ -668,6 +672,8 @@ mod tests {
         assert_eq!(parse_ip(wifi).as_deref(), Some("192.0.2.70"));
         let battery = "  AC powered: false\n  level: 78\n  status: 3";
         assert_eq!(parse_battery(battery), Some(78));
+        let route = "198.51.100.24/30 dev tun0 proto kernel scope link src 198.51.100.25\n192.0.2.0/24 dev wlan0 proto kernel scope link src 192.0.2.70";
+        assert_eq!(parse_wlan_subnet(route).as_deref(), Some("192.0.2.0/24"));
     }
 
     #[test]
