@@ -25,16 +25,15 @@
   const dash = (value) => value === null || value === undefined || value === '' ? '—' : escapeHtml(value);
   const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+  // Lucide static icons (ISC License): smartphone, wifi, cpu, activity, trash-2.
   const icons = {
-    phone: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10 18.5h4"/></svg>',
-    network: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5a12 12 0 0 1 16 0M7 13a7.5 7.5 0 0 1 10 0M9.8 16.3a3.3 3.3 0 0 1 4.4 0"/><circle cx="12" cy="19" r=".7" fill="currentColor" stroke="none"/></svg>',
-    engine: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 1.8v3.2M15 1.8v3.2M9 19v3.2M15 19v3.2M1.8 9H5M1.8 15H5M19 9h3.2M19 15h3.2M9 9h6v6H9z"/></svg>',
-    activity: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.2-6.2 4.1 12.4 2.2-6.2H21"/></svg>',
-    trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg>',
-    dots: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg>',
+    phone: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg>',
+    network: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/></svg>',
+    engine: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></svg>',
+    activity: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M10 11v6M14 11v6"/></svg>',
   };
-
-  function sectionHead(icon, title, subtitle, tag = '') {
+  function sectionHead(_number, icon, title, subtitle, tag = '') {
     return `<div class="section-head"><div class="section-title-wrap"><div class="section-icon">${icon}</div><div><h2 class="section-title">${escapeHtml(title)}</h2><p class="section-subtitle">${escapeHtml(subtitle)}</p></div></div>${tag}</div>`;
   }
 
@@ -78,7 +77,7 @@
     const session = runtime.paused ? '已暂停' : runningText(status);
     el('hero').innerHTML = `
       <div class="hero-copy">
-        <div class="hero-kicker">本地自动连接工作流</div>
+        <div class="hero-kicker">设备概览</div>
         <h2 class="hero-title">${escapeHtml(summary.text)}</h2>
         <p>官方 Scrcpy v5.2 负责画面与控制；本地 Rust 守护程序负责发现、可信网络校验与自动启动。所有协调均发生在这台电脑上。</p>
       </div>
@@ -148,7 +147,7 @@
         </div>`;
     }
 
-    el('phone-card').innerHTML = sectionHead(icons.phone, '配对手机', '硬件序列号白名单与当前会话', phoneTag) + body;
+    el('phone-card').innerHTML = sectionHead('01', icons.phone, '配对手机', '硬件序列号白名单与当前会话', phoneTag) + body;
   }
 
   function renderNetwork(status) {
@@ -184,7 +183,7 @@
           </div>`).join('')}</div>`
       : '<div class="empty-state"><strong>没有可信网络</strong>为避免在陌生网络自动控制，所有网络都会被默认阻止。</div>';
 
-    el('network-card').innerHTML = sectionHead(icons.network, '信任网络', '自动控制前的本地网络门禁', `<span class="tag">${networks.length} 个白名单</span>`) + current + `<div style="margin-top:15px">${list}</div>`;
+    el('network-card').innerHTML = sectionHead('02', icons.network, '信任网络', '自动控制前的本地网络门禁', `<span class="tag">${networks.length} 个白名单</span>`) + current + `<div style="margin-top:15px">${list}</div>`;
   }
 
   function renderEngine(status) {
@@ -196,7 +195,7 @@
       ? '<button class="btn btn-primary btn-small" data-supervisor="resume">恢复</button>'
       : '<button class="btn btn-small" data-supervisor="pause">暂停</button>';
     el('engine-card').innerHTML = `
-      ${sectionHead(icons.engine, 'Scrcpy 引擎', '开源核心与本次会话参数', '<span class="tag tag-good">官方源码</span>')}
+      ${sectionHead('03', icons.engine, 'Scrcpy 引擎', '开源核心与本次会话参数', '<span class="tag tag-good">官方源码</span>')}
       <div class="engine-banner">
         <div class="engine-version"><span class="version-chip">${escapeHtml(core.version)}</span><div><div style="font-size:12px;font-weight:600">官方 Scrcpy 上游源码</div><div class="engine-source">${escapeHtml(core.sourcePath)} · ${escapeHtml(core.upstreamCommit.slice(0, 9))}</div></div></div>
         <div class="engine-actions"><button class="btn btn-small" data-supervisor="restart">重启</button>${pauseButton}</div>
@@ -218,7 +217,7 @@
   function renderActivity(status) {
     const logs = state.logs.slice().reverse().join('\n');
     el('activity-card').innerHTML = `
-      ${sectionHead(icons.activity, '运行记录', '守护程序最近发生的事件', `<span class="tag">${state.logs.length ? `${state.logs.length} 条` : '实时'}</span>`)}
+      ${sectionHead('04', icons.activity, '运行记录', '守护程序最近发生的事件', `<span class="tag">${state.logs.length ? `${state.logs.length} 条` : '实时'}</span>`)}
       <pre class="log-window" id="log-window">${escapeHtml(logs)}</pre>
       <div class="form-footer"><span class="form-hint">日志位置：state/supervisor.log</span><button class="btn btn-small" data-action="refresh">刷新日志</button></div>`;
     const logWindow = el('log-window');
@@ -290,6 +289,12 @@
     }
   });
 
+  document.addEventListener('click', (event) => {
+    const item = event.target.closest('.sidebar-item');
+    if (!item) return;
+    document.querySelectorAll('.sidebar-item').forEach((entry) => entry.classList.remove('active'));
+    item.classList.add('active');
+  });
   document.addEventListener('submit', (event) => {
     if (event.target.id !== 'settings-form') return;
     event.preventDefault();

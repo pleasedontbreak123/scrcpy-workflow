@@ -17,9 +17,7 @@
         "minWidth": 860,
         "minHeight": 620,
         "center": true,
-        "resizable": true,
-        "theme": "Dark",
-        "backgroundColor": "#09111f"
+        "resizable": true
       }
     ],
     "security": {
@@ -28,7 +26,9 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": [
+      "nsis"
+    ],
     "shortDescription": "Local Scrcpy workflow manager",
     "longDescription": "Manage the bound phone, trusted networks, runtime settings and local scrcpy session.",
     "icon": [
