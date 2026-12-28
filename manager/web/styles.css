@@ -435,3 +435,49 @@ label.list-row:hover { background: color-mix(in srgb, var(--surface) 94%, var(--
   .main-view { height: calc(100vh - 76px); padding: 18px 14px 34px; }
   .row-subtitle { white-space: normal; }
 }
+.help-dot {
+  width: 17px;
+  height: 17px;
+  margin-left: 6px;
+  display: inline-grid;
+  place-items: center;
+  vertical-align: -3px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--neutral-bg);
+  color: var(--dim);
+  font-family: var(--sans);
+  font-size: 10px;
+  font-weight: 750;
+  line-height: 1;
+  cursor: help;
+  user-select: none;
+}
+.help-dot:hover,
+.help-dot:focus-visible {
+  outline: 0;
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.tooltip {
+  position: fixed;
+  z-index: 100;
+  max-width: 290px;
+  padding: 7px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 7px;
+  background: rgba(24, 24, 24, 0.97);
+  color: #fff;
+  box-shadow: 0 7px 22px rgba(0, 0, 0, 0.30);
+  font-family: var(--sans);
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre-line;
+  pointer-events: none;
+}
+.tooltip[hidden] { display: none; }
+.statusbar span:nth-child(2) { flex: 1; min-width: 0; }
+.statusbar span:last-child { flex: 0 0 auto; }
+.view-heading { min-height: 38px; }
+.view-heading > .tag { align-self: center; }

@@ -59,10 +59,6 @@
             <span>运行记录</span>
           </button>
         </nav>
-        <div class="sidebar-note">
-          <span class="sidebar-note-dot"></span>
-          <div><strong>本地模式</strong><span>无云端中继，仅访问本机 ADB 与可信网络。</span></div>
-        </div>
       </aside>
 
       <main class="main-view">
@@ -85,12 +81,13 @@
     </div>
 
     <footer class="statusbar footer">
-      <span class="statusbar-primary">Scrcpy Workflow</span>
-      <span>本地连接</span>
+      <span class="statusbar-primary">本地连接</span>
       <span id="footer-root">加载项目路径...</span>
+      <span class="statusbar-theme" id="footer-theme">浅色</span>
     </footer>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
 </body>
 </html>
