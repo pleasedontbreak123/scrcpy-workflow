@@ -1,4 +1,4 @@
-# Scrcpy Workflow
+# Scrcpy Workflow v1.0
 
 一个本地优先的 Windows 手机协调工作流：
 

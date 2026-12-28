@@ -667,7 +667,8 @@ mod tests {
 
     #[test]
     fn parses_android_wifi_probe() {
-        let wifi = r#"WifiInfo: SSID: "HUAWEI-TEST", BSSID: aa:bb:cc, IP: /192.0.2.70, Security type: 2"#;
+        let wifi =
+            r#"WifiInfo: SSID: "HUAWEI-TEST", BSSID: aa:bb:cc, IP: /192.0.2.70, Security type: 2"#;
         assert_eq!(parse_ssid(wifi).as_deref(), Some("HUAWEI-TEST"));
         assert_eq!(parse_ip(wifi).as_deref(), Some("192.0.2.70"));
         let battery = "  AC powered: false\n  level: 78\n  status: 3";
