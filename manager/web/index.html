@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Scrcpy Manager</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="ambient ambient-one"></div>
+  <div class="ambient ambient-two"></div>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <span class="brand-screen"></span>
+          <span class="brand-phone"></span>
+        </div>
+        <div>
+          <p class="eyebrow">LOCAL DEVICE BRIDGE</p>
+          <h1>Scrcpy Manager</h1>
+        </div>
+      </div>
+      <div class="topbar-meta">
+        <span id="supervisor-pill" class="pill pill-muted">守护程序检测中</span>
+        <span id="scrcpy-pill" class="pill pill-muted">Scrcpy 未运行</span>
+        <button class="icon-button" data-action="refresh" title="刷新状态" aria-label="刷新状态">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.34 5.66M20 5v6h-6"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <section id="hero" class="hero card card-hero"></section>
+
+    <main class="dashboard">
+      <section id="phone-card" class="card span-left"></section>
+      <section id="network-card" class="card span-right"></section>
+      <section id="engine-card" class="card span-left engine-card"></section>
+      <section id="activity-card" class="card span-right activity-card"></section>
+    </main>
+
+    <footer class="footer">
+      <span>纯本地运行</span>
+      <span class="dot"></span>
+      <span>127.0.0.1 控制文件</span>
+      <span class="dot"></span>
+      <span id="footer-root">加载项目路径...</span>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

@@ -1,0 +1,14 @@
+# Local runtime and secrets
+/config.ini
+/runtime/
+/state/
+/*.exe
+/*.lnk
+
+# Rust build output
+/target/
+/manager/src-tauri/target/
+
+# Tauri/frontend dependencies and browser artifacts
+/manager/node_modules/
+/manager/.playwright-cli/
