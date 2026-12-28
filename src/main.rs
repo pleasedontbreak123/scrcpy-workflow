@@ -12,6 +12,34 @@ use std::os::windows::process::CommandExt;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const LOG_LIMIT_BYTES: u64 = 1_048_576;
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn CreateMutexW(
+        attributes: *mut std::ffi::c_void,
+        initial_owner: i32,
+        name: *const u16,
+    ) -> *mut std::ffi::c_void;
+    fn GetLastError() -> u32;
+    fn SetLastError(error: u32);
+    fn CloseHandle(handle: *mut std::ffi::c_void) -> i32;
+}
+
+fn acquire_single_instance() -> Option<*mut std::ffi::c_void> {
+    const ERROR_ALREADY_EXISTS: u32 = 183;
+    let name: Vec<u16> = "Local\\ScrcpyWorkflowSupervisor\0".encode_utf16().collect();
+    unsafe {
+        SetLastError(0);
+        let handle = CreateMutexW(std::ptr::null_mut(), 0, name.as_ptr());
+        if handle.is_null() {
+            return None;
+        }
+        if GetLastError() == ERROR_ALREADY_EXISTS {
+            CloseHandle(handle);
+            return None;
+        }
+        Some(handle)
+    }
+}
 
 #[derive(Clone)]
 struct Config {
@@ -450,6 +478,11 @@ fn main() {
     let log = match Log::initialize(&base_dir) {
         Ok(log) => log,
         Err(_) => return,
+    };
+
+    let _instance_mutex = match acquire_single_instance() {
+        Some(handle) => handle,
+        None => return,
     };
 
     let mut config = match Config::load(base_dir) {

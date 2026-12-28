@@ -5,7 +5,7 @@
 - **官方 Scrcpy** 负责 Android 投屏与反控。
 - **Rust 守护程序** 负责 ADB Wi‑Fi 自动发现、可信网络门禁、设备白名单和自动启动。
 - **Tauri v2 管理应用** 提供配对手机、信任网络、Scrcpy 参数、会话控制和运行日志管理。
-- 管理界面采用 **GNOME Adwaita** 平面分页布局，通过左侧栏切换独立视图；提供可持久化的浅色/深色主题切换，首次运行跟随系统。
+- 管理界面采用 **GNOME Adwaita-inspired** 组件语法：统一无边框 Header Bar、NavigationSplitView 侧栏、Preferences Group / Boxed List、离线 Inter 字体和可持久化的单按钮浅色/深色主题切换。
 - 不使用云端中继，不开放入站网络端口。
 
 ## 当前架构

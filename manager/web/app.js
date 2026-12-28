@@ -33,8 +33,8 @@
     activity: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>',
     trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M10 11v6M14 11v6"/></svg>',
   };
-  function sectionHead(_number, icon, title, subtitle, tag = '') {
-    return `<div class="section-head"><div class="section-title-wrap"><div class="section-icon">${icon}</div><div><h2 class="section-title">${escapeHtml(title)}</h2><p class="section-subtitle">${escapeHtml(subtitle)}</p></div></div>${tag}</div>`;
+  function sectionHead(_number, _icon, title, subtitle, tag = '') {
+    return `<div class="view-heading"><div><h2>${escapeHtml(title)}</h2><p>${escapeHtml(subtitle)}</p></div>${tag}</div>`;
   }
 
   function showToast(message, kind = '') {
@@ -83,29 +83,30 @@
         <div><h2>概览</h2><p>查看手机、可信网络和 Scrcpy 会话的当前状态。</p></div>
         <span class="tag ${tone}">${escapeHtml(summary.text)}</span>
       </div>
-      <div class="overview-list">
-        <div class="overview-row">
-          <div class="overview-row-icon">${icons.phone}</div>
-          <div class="overview-row-copy"><span class="overview-row-label">配对手机</span><strong class="overview-row-value">${escapeHtml(deviceName)}</strong><span class="overview-row-detail">${phone ? `HW ${escapeHtml(phone.hardwareSerial)} · Android ${escapeHtml(phone.android)} · 电量 ${phone.battery ?? '—'}%` : '等待已绑定设备'}</span></div>
-          <span class="tag ${phone?.connected === false ? 'tag-warn' : phone ? 'tag-good' : ''}">${phone ? '在线' : '离线'}</span>
+      <p class="group-title">当前状态</p>
+      <div class="boxed-list">
+        <div class="list-row">
+          <div class="row-icon">${icons.phone}</div>
+          <div class="row-copy"><div class="row-title">${escapeHtml(deviceName)}</div><div class="row-subtitle">${phone ? `HW ${escapeHtml(phone.hardwareSerial)} · Android ${escapeHtml(phone.android)} · 电量 ${phone.battery ?? '—'}%` : '等待已绑定设备'}</div></div>
+          <span class="tag ${phone ? 'tag-good' : 'tag-warn'}">${phone ? '在线' : '离线'}</span>
         </div>
-        <div class="overview-row">
-          <div class="overview-row-icon">${icons.network}</div>
-          <div class="overview-row-copy"><span class="overview-row-label">可信网络</span><strong class="overview-row-value">${escapeHtml(networkName)}</strong><span class="overview-row-detail">${escapeHtml(networkDetail)}</span></div>
+        <div class="list-row">
+          <div class="row-icon">${icons.network}</div>
+          <div class="row-copy"><div class="row-title">${escapeHtml(networkName)}</div><div class="row-subtitle">${escapeHtml(networkDetail)}</div></div>
           <span class="tag ${phone?.networkTrusted ? 'tag-good' : 'tag-warn'}">${phone?.networkTrusted ? '可信' : '未确认'}</span>
         </div>
-        <div class="overview-row">
-          <div class="overview-row-icon">${icons.engine}</div>
-          <div class="overview-row-copy"><span class="overview-row-label">Scrcpy 会话</span><strong class="overview-row-value">${escapeHtml(session)}</strong><span class="overview-row-detail">${runtime.scrcpy_pid ? `官方 Scrcpy ${escapeHtml(status.core.version)} · PID ${runtime.scrcpy_pid}` : `官方 Scrcpy ${escapeHtml(status.core.version)} 正在待机`}</span></div>
+        <div class="list-row">
+          <div class="row-icon">${icons.engine}</div>
+          <div class="row-copy"><div class="row-title">${escapeHtml(session)}</div><div class="row-subtitle">官方 Scrcpy ${escapeHtml(status.core.version)} · ${runtime.scrcpy_pid ? `PID ${runtime.scrcpy_pid}` : '等待会话'}</div></div>
           <span class="tag ${runtime.scrcpy_pid ? 'tag-good' : ''}">${runtime.scrcpy_pid ? '运行中' : '待机'}</span>
         </div>
-        <div class="overview-row">
-          <div class="overview-row-icon">${icons.activity}</div>
-          <div class="overview-row-copy"><span class="overview-row-label">本地守护程序</span><strong class="overview-row-value">${status.supervisor?.running ? '自动连接服务正常' : '自动连接服务离线'}</strong><span class="overview-row-detail">${escapeHtml(daemon)} · ${escapeHtml(status.core.sourcePath)} ${escapeHtml(status.core.version)}</span></div>
+        <div class="list-row">
+          <div class="row-icon">${icons.activity}</div>
+          <div class="row-copy"><div class="row-title">${status.supervisor?.running ? '自动连接服务正常' : '自动连接服务离线'}</div><div class="row-subtitle">${escapeHtml(daemon)} · ${escapeHtml(status.core.sourcePath)} ${escapeHtml(status.core.version)}</div></div>
           <span class="tag ${status.supervisor?.running ? 'tag-good' : 'tag-warn'}">${status.supervisor?.running ? '在线' : '离线'}</span>
         </div>
       </div>
-      <div class="overview-actions">
+      <div class="page-actions">
         <button class="btn btn-primary" data-view-target="phone">管理手机</button>
         <button class="btn" data-view-target="network">查看网络</button>
         <button class="btn" data-view-target="engine">引擎设置</button>
@@ -129,52 +130,40 @@
         : runtime.scrcpy_pid
           ? '<span class="tag tag-good">已接入</span>'
           : '<span class="tag">待机</span>';
+    const head = sectionHead('01', icons.phone, '配对手机', '硬件序列号白名单与当前会话', phoneTag);
 
-    let body = '';
     if (!phone) {
-      body = `
-        <div class="empty-state">
-          <strong>${configuredSerial ? `等待 ${escapeHtml(configuredSerial)} 上线` : '尚未绑定手机'}</strong>
-          ${configuredSerial ? '保持手机处于已授权且可发现的受信任网络上。' : '手机上线并完成 ADB 配对后，会显示在这里。'}
-        </div>`;
-      if (configuredSerial) {
-        body += `<div class="action-row" style="margin-top:14px"><button class="btn btn-danger btn-small" data-action="unbind-phone">取消本地绑定</button><button class="btn btn-small" data-supervisor="reconnect">尝试重连</button></div>`;
-      }
-    } else {
-      const boundLabel = phone.bound ? '<span class="tag tag-good">已绑定</span>' : '<span class="tag tag-warn">未绑定</span>';
-      const trustedLabel = phone.networkTrusted ? '<span class="tag tag-good">网络可信</span>' : '<span class="tag tag-warn">网络未信任</span>';
-      const battery = phone.battery === null || phone.battery === undefined ? '—' : `${phone.battery}%`;
-      const transport = String(phone.adbSerial || '').includes(':') ? '局域网 ADB' : 'Android 17 ADB Wi‑Fi';
-      body = `
-        <div class="device-headline">
-          <div class="device-avatar"></div>
-          <div class="device-main">
-            <p class="device-name">${escapeHtml(phone.manufacturer)} ${escapeHtml(phone.model)}</p>
-            <div class="device-serial">HW ${escapeHtml(phone.hardwareSerial)} · ${escapeHtml(phone.adbSerial)}</div>
-          </div>
-          <div class="device-state">${boundLabel}${trustedLabel}${phoneTag}</div>
-        </div>
-        <div class="info-grid">
-          <div class="info-item"><span>Android</span><strong>${dash(phone.android)}</strong></div>
-          <div class="info-item"><span>电池</span><strong>${escapeHtml(battery)}</strong></div>
-          <div class="info-item"><span>当前 IP</span><strong>${dash(phone.wifiIp)}</strong></div>
-          <div class="info-item"><span>传输通道</span><strong>${escapeHtml(transport)}</strong></div>
-        </div>
-        <div class="action-row">
-          ${phone.bound
-            ? `<button class="btn btn-primary btn-small" data-supervisor="restart">重启 Scrcpy</button>`
-            : `<button class="btn btn-primary btn-small" data-action="bind-current">绑定这台手机</button>`}
-          ${runtime.paused
-            ? '<button class="btn btn-small" data-supervisor="resume">恢复自动控制</button>'
-            : '<button class="btn btn-small" data-supervisor="pause">暂停自动控制</button>'}
-          <button class="btn btn-small" data-supervisor="reconnect">重新连接</button>
-          ${phone.bound ? '<button class="btn btn-danger btn-small" data-action="unbind-phone">取消绑定</button>' : ''}
-        </div>`;
+      const actions = configuredSerial
+        ? '<div class="page-actions"><button class="btn btn-danger" data-action="unbind-phone">取消本地绑定</button><button class="btn" data-supervisor="reconnect">尝试重连</button></div>'
+        : '';
+      el('phone-card').innerHTML = `${head}<p class="group-title">设备</p><div class="boxed-list"><div class="list-row"><div class="row-icon">${icons.phone}</div><div class="row-copy"><div class="row-title">${configuredSerial ? `等待 ${escapeHtml(configuredSerial)} 上线` : '尚未绑定手机'}</div><div class="row-subtitle">${configuredSerial ? '保持手机处于已授权且可发现的受信任网络上。' : '手机上线并完成 ADB 配对后，会显示在这里。'}</div></div></div></div>${actions}`;
+      return;
     }
 
-    el('phone-card').innerHTML = sectionHead('01', icons.phone, '配对手机', '硬件序列号白名单与当前会话', phoneTag) + body;
+    const battery = phone.battery === null || phone.battery === undefined ? '—' : `${phone.battery}%`;
+    const transport = String(phone.adbSerial || '').includes(':') ? '局域网 ADB' : 'Android 17 ADB Wi‑Fi';
+    const boundLabel = phone.bound ? '<span class="tag tag-good">已绑定</span>' : '<span class="tag tag-warn">未绑定</span>';
+    const trustedLabel = phone.networkTrusted ? '<span class="tag tag-good">网络可信</span>' : '<span class="tag tag-warn">网络未信任</span>';
+    el('phone-card').innerHTML = `${head}
+      <p class="group-title">设备</p>
+      <div class="boxed-list">
+        <div class="list-row">
+          <div class="row-icon">${icons.phone}</div>
+          <div class="row-copy"><div class="row-title">${escapeHtml(phone.manufacturer)} ${escapeHtml(phone.model)}</div><div class="row-subtitle">HW ${escapeHtml(phone.hardwareSerial)} · ${escapeHtml(phone.adbSerial)}</div></div>
+          <div class="row-trailing">${boundLabel}${trustedLabel}</div>
+        </div>
+        <div class="list-row"><div class="row-copy"><div class="row-title">Android 版本</div><div class="row-subtitle">当前系统版本</div></div><span class="row-value">${dash(phone.android)}</span></div>
+        <div class="list-row"><div class="row-copy"><div class="row-title">电池电量</div><div class="row-subtitle">手机当前电量</div></div><span class="row-value">${escapeHtml(battery)}</span></div>
+        <div class="list-row"><div class="row-copy"><div class="row-title">局域网地址</div><div class="row-subtitle">无线调试连接地址</div></div><span class="row-value">${dash(phone.wifiIp)}</span></div>
+        <div class="list-row"><div class="row-copy"><div class="row-title">传输通道</div><div class="row-subtitle">Android Debug Bridge</div></div><span class="row-value">${escapeHtml(transport)}</span></div>
+      </div>
+      <div class="page-actions">
+        ${phone.bound ? '<button class="btn btn-primary" data-supervisor="restart">重启 Scrcpy</button>' : '<button class="btn btn-primary" data-action="bind-current">绑定这台手机</button>'}
+        ${runtime.paused ? '<button class="btn" data-supervisor="resume">恢复自动控制</button>' : '<button class="btn" data-supervisor="pause">暂停自动控制</button>'}
+        <button class="btn" data-supervisor="reconnect">重新连接</button>
+        ${phone.bound ? '<button class="btn btn-danger" data-action="unbind-phone">取消绑定</button>' : ''}
+      </div>`;
   }
-
   function renderNetwork(status) {
     const runtime = status.supervisor?.status || {};
     const phone = status.phone;
@@ -184,33 +173,19 @@
     const ip = phone?.wifiIp || null;
     const trusted = Boolean(phone?.networkTrusted || runtime.network_trusted);
 
-    let current = '';
-    if (ssid && subnet) {
-      current = `
-        <div class="network-current">
-          <div class="network-current-top">
-            <div><p class="network-ssid">${escapeHtml(ssid)}</p><p class="network-meta">${dash(subnet)}${ip ? ` · 手机 ${escapeHtml(ip)}` : ''}</p></div>
-            <span class="tag ${trusted ? 'tag-good' : 'tag-warn'}">${trusted ? '可信' : '未信任'}</span>
-          </div>
-          <div class="action-row">
-            <button class="btn btn-primary btn-small" data-action="trust-current" ${trusted ? 'disabled' : ''}>${trusted ? '已加入可信网络' : '信任当前网络'}</button>
-          </div>
-        </div>`;
-    } else {
-      current = '<div class="empty-state"><strong>未检测到手机网络</strong>手机在线后，可以在这里把当前 SSID 与子网加入白名单。</div>';
-    }
+    const current = ssid && subnet
+      ? `<p class="group-title">当前网络</p>
+        <div class="boxed-list"><div class="list-row"><div class="row-icon">${icons.network}</div><div class="row-copy"><div class="row-title">${escapeHtml(ssid)}</div><div class="row-subtitle">${escapeHtml(subnet)}${ip ? ` · 手机 ${escapeHtml(ip)}` : ''}</div></div><span class="tag ${trusted ? 'tag-good' : 'tag-warn'}">${trusted ? '可信' : '未信任'}</span></div></div>
+        <div class="page-actions"><button class="btn btn-primary" data-action="trust-current" ${trusted ? 'disabled' : ''}>${trusted ? '当前网络已受信任' : '信任当前网络'}</button></div>`
+      : `<p class="group-title">当前网络</p><div class="boxed-list"><div class="list-row"><div class="row-icon">${icons.network}</div><div class="row-copy"><div class="row-title">未检测到手机网络</div><div class="row-subtitle">手机在线后可在这里添加当前网络。</div></div></div></div>`;
 
     const list = networks.length
-      ? `<div class="network-list">${networks.map((network, index) => `
-          <div class="network-item">
-            <div class="network-item-main"><div class="network-item-name">${escapeHtml(network.ssid)}</div><div class="network-item-sub">${escapeHtml(network.subnet)}</div></div>
-            <button class="remove-button" data-action="remove-network" data-network-index="${index}" title="移除可信网络" aria-label="移除 ${escapeHtml(network.ssid)}">${icons.trash}</button>
-          </div>`).join('')}</div>`
-      : '<div class="empty-state"><strong>没有可信网络</strong>为避免在陌生网络自动控制，所有网络都会被默认阻止。</div>';
+      ? `<div class="boxed-list">${networks.map((network, index) => `
+          <div class="list-row"><div class="row-icon">${icons.network}</div><div class="row-copy"><div class="row-title">${escapeHtml(network.ssid)}</div><div class="row-subtitle">${escapeHtml(network.subnet)}</div></div><button class="remove-button" data-action="remove-network" data-network-index="${index}" title="移除可信网络" aria-label="移除 ${escapeHtml(network.ssid)}">${icons.trash}</button></div>`).join('')}</div>`
+      : '<div class="boxed-list"><div class="list-row"><div class="row-copy"><div class="row-title">没有可信网络</div><div class="row-subtitle">为避免在陌生网络自动控制，所有网络都会被阻止。</div></div></div></div>';
 
-    el('network-card').innerHTML = sectionHead('02', icons.network, '信任网络', '自动控制前的本地网络门禁', `<span class="tag">${networks.length} 个白名单</span>`) + current + `<div style="margin-top:15px">${list}</div>`;
+    el('network-card').innerHTML = `${sectionHead('02', icons.network, '信任网络', '自动控制前的本地网络门禁')}${current}<p class="group-title">已保存的网络 <span>${networks.length}</span></p>${list}`;
   }
-
   function renderEngine(status) {
     if (state.settingsDirty) return;
     const settings = status.settings;
@@ -220,35 +195,36 @@
       ? '<button class="btn btn-primary btn-small" data-supervisor="resume">恢复</button>'
       : '<button class="btn btn-small" data-supervisor="pause">暂停</button>';
     el('engine-card').innerHTML = `
-      ${sectionHead('03', icons.engine, 'Scrcpy 引擎', '开源核心与本次会话参数', '<span class="tag tag-good">官方源码</span>')}
-      <div class="engine-banner">
-        <div class="engine-version"><span class="version-chip">${escapeHtml(core.version)}</span><div><div style="font-size:12px;font-weight:600">官方 Scrcpy 上游源码</div><div class="engine-source">${escapeHtml(core.sourcePath)} · ${escapeHtml(core.upstreamCommit.slice(0, 9))}</div></div></div>
-        <div class="engine-actions"><button class="btn btn-small" data-supervisor="restart">重启</button>${pauseButton}</div>
-      </div>
+      ${sectionHead('03', icons.engine, 'Scrcpy 引擎', '官方核心、行为与视频参数')}
+      <p class="group-title">核心</p>
+      <div class="boxed-list"><div class="list-row"><div class="row-icon">${icons.engine}</div><div class="row-copy"><div class="row-title">Scrcpy ${escapeHtml(core.version)}</div><div class="row-subtitle">${escapeHtml(core.sourcePath)} · ${escapeHtml(core.upstreamCommit.slice(0, 9))}</div></div><div class="row-trailing"><button class="btn btn-small" data-supervisor="restart">重启</button>${pauseButton}</div></div></div>
       <form id="settings-form" class="settings-form">
-        <div class="settings-row"><div class="setting-copy"><strong>启动后关闭物理屏幕</strong><span>保留镜像与输入，仅关闭手机面板显示</span></div><input class="switch" id="setting-screen-off" type="checkbox" ${settings.turnScreenOff ? 'checked' : ''}></div>
-        <div class="settings-row"><div class="setting-copy"><strong>充电时保持唤醒</strong><span>配合息屏功能，减少休眠和自动锁定</span></div><input class="switch" id="setting-stay-awake" type="checkbox" ${settings.stayAwake ? 'checked' : ''}></div>
-        <div class="settings-row"><div class="setting-copy"><strong>允许自动同步剪贴板</strong><span>会共享电脑与手机剪贴板，默认关闭</span></div><input class="switch" id="setting-clipboard" type="checkbox" ${settings.clipboardSync ? 'checked' : ''}></div>
-        <div class="settings-row"><div class="setting-copy"><strong>传输音频</strong><span>需要音频流和额外带宽，默认关闭</span></div><input class="switch" id="setting-audio" type="checkbox" ${settings.audio ? 'checked' : ''}></div>
-        <div class="compact-grid">
-          <div class="field"><label for="setting-size">最大分辨率</label><select id="setting-size">${[720, 1080, 1440, 1920, 2400].map((value) => `<option value="${value}" ${Number(settings.maxSize) === value ? 'selected' : ''}>${value} px</option>`).join('')}</select></div>
-          <div class="field"><label for="setting-fps">最高帧率</label><select id="setting-fps">${[30, 60, 90, 120].map((value) => `<option value="${value}" ${Number(settings.maxFps) === value ? 'selected' : ''}>${value} FPS</option>`).join('')}</select></div>
-          <div class="field"><label for="setting-bitrate">视频码率</label><select id="setting-bitrate">${['2M', '4M', '6M', '8M', '12M'].map((value) => `<option value="${value}" ${settings.videoBitRate === value ? 'selected' : ''}>${value}</option>`).join('')}</select></div>
+        <p class="group-title">行为与隐私</p>
+        <div class="boxed-list">
+          <label class="list-row switch-row"><div class="row-copy"><div class="row-title">启动后关闭物理屏幕</div><div class="row-subtitle">保留镜像与输入，仅关闭手机面板显示</div></div><input class="switch" id="setting-screen-off" type="checkbox" ${settings.turnScreenOff ? 'checked' : ''}></label>
+          <label class="list-row switch-row"><div class="row-copy"><div class="row-title">充电时保持唤醒</div><div class="row-subtitle">配合息屏功能，减少休眠和自动锁定</div></div><input class="switch" id="setting-stay-awake" type="checkbox" ${settings.stayAwake ? 'checked' : ''}></label>
+          <label class="list-row switch-row"><div class="row-copy"><div class="row-title">允许自动同步剪贴板</div><div class="row-subtitle">会共享电脑与手机剪贴板，默认关闭</div></div><input class="switch" id="setting-clipboard" type="checkbox" ${settings.clipboardSync ? 'checked' : ''}></label>
+          <label class="list-row switch-row"><div class="row-copy"><div class="row-title">传输音频</div><div class="row-subtitle">需要音频流和额外带宽，默认关闭</div></div><input class="switch" id="setting-audio" type="checkbox" ${settings.audio ? 'checked' : ''}></label>
         </div>
-        <div class="form-footer"><span class="form-hint">保存后自动重启 Scrcpy 会话</span><button class="btn btn-primary btn-small" type="submit">应用设置</button></div>
+        <p class="group-title">视频参数</p>
+        <div class="boxed-list">
+          <label class="list-row field-row"><div class="row-copy"><div class="row-title">最大分辨率</div><div class="row-subtitle">限制画面长边尺寸</div></div><select id="setting-size">${[720, 1080, 1440, 1920, 2400].map((value) => `<option value="${value}" ${Number(settings.maxSize) === value ? 'selected' : ''}>${value} px</option>`).join('')}</select></label>
+          <label class="list-row field-row"><div class="row-copy"><div class="row-title">最高帧率</div><div class="row-subtitle">降低帧率可减少 CPU 和网络占用</div></div><select id="setting-fps">${[30, 60, 90, 120].map((value) => `<option value="${value}" ${Number(settings.maxFps) === value ? 'selected' : ''}>${value} FPS</option>`).join('')}</select></label>
+          <label class="list-row field-row"><div class="row-copy"><div class="row-title">视频码率</div><div class="row-subtitle">影响清晰度和局域网带宽</div></div><select id="setting-bitrate">${['2M', '4M', '6M', '8M', '12M'].map((value) => `<option value="${value}" ${settings.videoBitRate === value ? 'selected' : ''}>${value}</option>`).join('')}</select></label>
+        </div>
+        <div class="page-actions settings-actions"><span class="form-hint">保存后会自动重启 Scrcpy 会话</span><button class="btn btn-primary" type="submit">应用设置</button></div>
       </form>`;
   }
-
   function renderActivity(status) {
     const logs = state.logs.slice().reverse().join('\n');
     el('activity-card').innerHTML = `
-      ${sectionHead('04', icons.activity, '运行记录', '守护程序最近发生的事件', `<span class="tag">${state.logs.length ? `${state.logs.length} 条` : '实时'}</span>`)}
-      <pre class="log-window" id="log-window">${escapeHtml(logs)}</pre>
-      <div class="form-footer"><span class="form-hint">日志位置：state/supervisor.log</span><button class="btn btn-small" data-action="refresh">刷新日志</button></div>`;
+      ${sectionHead('04', icons.activity, '运行记录', '守护程序最近发生的事件')}
+      <p class="group-title">最近事件 <span>${state.logs.length || 0}</span></p>
+      <div class="boxed-list console-box"><pre class="log-window" id="log-window">${escapeHtml(logs)}</pre></div>
+      <div class="page-actions"><span class="form-hint">日志位置：state/supervisor.log</span><button class="btn" data-action="refresh">刷新日志</button></div>`;
     const logWindow = el('log-window');
     if (logWindow) logWindow.scrollTop = 0;
   }
-
   function render() {
     if (!state.status) return;
     const status = state.status;
@@ -333,11 +309,13 @@
     const normalized = theme === 'dark' ? 'dark' : 'light';
     document.documentElement.dataset.theme = normalized;
     localStorage.setItem('scrcpy-manager-theme', normalized);
-    document.querySelectorAll('[data-theme-choice]').forEach((button) => {
-      const active = button.dataset.themeChoice === normalized;
-      button.classList.toggle('active', active);
-      button.setAttribute('aria-pressed', active ? 'true' : 'false');
-    });
+    const toggle = el('theme-toggle');
+    if (toggle) {
+      const label = normalized === 'dark' ? '切换浅色主题' : '切换深色主题';
+      toggle.title = label;
+      toggle.setAttribute('aria-label', label);
+      toggle.setAttribute('aria-pressed', normalized === 'dark' ? 'true' : 'false');
+    }
   }
   document.addEventListener('submit', (event) => {
     if (event.target.id !== 'settings-form') return;
@@ -359,8 +337,14 @@
     const button = event.target.closest('button');
     if (!button) return;
 
-    if (button.dataset.themeChoice) {
-      applyTheme(button.dataset.themeChoice);
+    if (button.dataset.windowAction) {
+      const commands = {
+        minimize: 'window_minimize',
+        maximize: 'window_toggle_maximize',
+        close: 'window_close',
+      };
+      const command = commands[button.dataset.windowAction];
+      if (command) invoke(command).catch((error) => showToast(String(error), 'error'));
       return;
     }
     if (button.dataset.viewTarget) {
@@ -386,7 +370,9 @@
 
     const action = button.dataset.action;
     if (!action) return;
-    if (action === 'refresh') {
+    if (action === 'toggle-theme') {
+      applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+    } else if (action === 'refresh') {
       refresh(true);
     } else if (action === 'trust-current') {
       perform(button, () => invoke('trust_current_network'), '当前网络已加入可信列表');
