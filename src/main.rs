@@ -92,7 +92,7 @@ impl Config {
             get("scrcpy").unwrap_or_else(|| r"runtime\scrcpy-win64-v5.2\scrcpy.exe".to_string());
         let scrcpy_args = get("scrcpy_args")
             .unwrap_or_else(|| {
-                "--no-clipboard-autosync|--no-audio|--max-size=1080|--max-fps=60|--video-bit-rate=4M"
+                "--no-clipboard-autosync|--no-audio|--max-size=1080|--max-fps=60|--video-bit-rate=4M|--shortcut-mod=lalt"
                     .to_string()
             })
             .split('|')

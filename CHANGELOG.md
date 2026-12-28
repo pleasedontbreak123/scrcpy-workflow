@@ -2,6 +2,20 @@
 
 All notable changes to Scrcpy Workflow are documented in this file.
 
+## Unreleased
+
+### Added
+
+- Real-time phone physical-screen toggle in the paired-phone page using Scrcpy's
+  deterministic `Alt+P` (`MOD+p`) shortcut; the operation does not restart the
+  current Scrcpy session.
+- Persistent `scrcpy_args` memory for the live screen state, fixed shortcut
+  modifier, resolution, frame rate, bitrate, privacy switches, and wake policy.
+
+### Fixed
+
+- Restored action toast feedback after the help-tooltip refactor.
+
 ## v1.0.0 - 2026-12-28
 
 First stable release.

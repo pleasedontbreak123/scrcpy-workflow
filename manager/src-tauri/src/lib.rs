@@ -11,6 +11,137 @@ use tauri::State;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const UPSTREAM_VERSION: &str = "v5.2";
+const INPUT_KEYBOARD: u32 = 1;
+const KEYEVENTF_KEYUP: u32 = 0x0002;
+const VK_MENU: u16 = 0x12;
+const VK_P: u16 = 0x50;
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct KeyboardInput {
+    virtual_key: u16,
+    scan_code: u16,
+    flags: u32,
+    time: u32,
+    extra_info: usize,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct MouseInput {
+    dx: i32,
+    dy: i32,
+    mouse_data: u32,
+    flags: u32,
+    time: u32,
+    extra_info: usize,
+}
+
+#[repr(C)]
+union InputData {
+    keyboard: KeyboardInput,
+    mouse: MouseInput,
+}
+
+#[repr(C)]
+struct WindowsInput {
+    input_type: u32,
+    data: InputData,
+}
+
+#[link(name = "user32")]
+unsafe extern "system" {
+    fn EnumWindows(
+        callback: Option<unsafe extern "system" fn(isize, isize) -> i32>,
+        parameter: isize,
+    ) -> i32;
+    fn GetWindowThreadProcessId(window: isize, process_id: *mut u32) -> u32;
+    fn IsWindowVisible(window: isize) -> i32;
+    fn IsIconic(window: isize) -> i32;
+    fn ShowWindow(window: isize, command: i32) -> i32;
+    fn SetForegroundWindow(window: isize) -> i32;
+    fn GetForegroundWindow() -> isize;
+    fn SendInput(count: u32, inputs: *const WindowsInput, size: i32) -> u32;
+}
+
+struct WindowSearch {
+    process_id: u32,
+    window: isize,
+}
+
+unsafe extern "system" fn find_process_window(window: isize, parameter: isize) -> i32 {
+    let search = &mut *(parameter as *mut WindowSearch);
+    let mut process_id = 0_u32;
+    GetWindowThreadProcessId(window, &mut process_id);
+    if process_id == search.process_id && IsWindowVisible(window) != 0 {
+        search.window = window;
+        return 0;
+    }
+    1
+}
+
+fn find_visible_window(process_id: u32) -> Option<isize> {
+    let mut search = WindowSearch {
+        process_id,
+        window: 0,
+    };
+    unsafe {
+        EnumWindows(
+            Some(find_process_window),
+            (&mut search as *mut WindowSearch) as isize,
+        );
+    }
+    (search.window != 0).then_some(search.window)
+}
+
+fn keyboard_input(virtual_key: u16, flags: u32) -> WindowsInput {
+    WindowsInput {
+        input_type: INPUT_KEYBOARD,
+        data: InputData {
+            keyboard: KeyboardInput {
+                virtual_key,
+                scan_code: 0,
+                flags,
+                time: 0,
+                extra_info: 0,
+            },
+        },
+    }
+}
+
+fn send_scrcpy_screen_shortcut(process_id: u32) -> Result<(), String> {
+    let target = find_visible_window(process_id)
+        .ok_or_else(|| "找不到当前 Scrcpy 窗口，无法实时切换手机屏幕".to_string())?;
+    unsafe {
+        if IsIconic(target) != 0 {
+            ShowWindow(target, 9);
+        }
+        let previous = GetForegroundWindow();
+        if SetForegroundWindow(target) == 0 {
+            return Err("无法激活 Scrcpy 窗口以发送实时屏幕控制".to_string());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(60));
+        let inputs = [
+            keyboard_input(VK_MENU, 0),
+            keyboard_input(VK_P, 0),
+            keyboard_input(VK_P, KEYEVENTF_KEYUP),
+            keyboard_input(VK_MENU, KEYEVENTF_KEYUP),
+        ];
+        let sent = SendInput(
+            inputs.len() as u32,
+            inputs.as_ptr(),
+            std::mem::size_of::<WindowsInput>() as i32,
+        );
+        std::thread::sleep(std::time::Duration::from_millis(80));
+        if previous != 0 && previous != target {
+            SetForegroundWindow(previous);
+        }
+        if sent != inputs.len() as u32 {
+            return Err("Windows 未能向 Scrcpy 发送屏幕切换快捷键".to_string());
+        }
+    }
+    Ok(())
+}
 const UPSTREAM_COMMIT: &str = "ac19d5fc07d4fa6c14afd90c9f882952f7a5b59b";
 
 #[derive(Clone)]
@@ -39,7 +170,6 @@ struct Settings {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct SettingsUpdate {
-    turn_screen_off: bool,
     stay_awake: bool,
     clipboard_sync: bool,
     audio: bool,
@@ -493,6 +623,12 @@ fn update_settings(
     if !(30..=120).contains(&settings.max_fps) {
         return Err("帧率必须在 30–120 之间".to_string());
     }
+    let current_config = load_config(&context.root)?;
+    let screen_off = current_config
+        .scrcpy_args
+        .iter()
+        .any(|argument| argument == "--turn-screen-off");
+
     let numeric_bitrate = settings
         .video_bit_rate
         .strip_suffix('M')
@@ -511,18 +647,45 @@ fn update_settings(
     if !settings.audio {
         arguments.push("--no-audio".to_string());
     }
-    if settings.turn_screen_off {
+    if screen_off {
         arguments.push("--turn-screen-off".to_string());
     }
     if settings.stay_awake {
         arguments.push("--stay-awake".to_string());
     }
+    arguments.push("--shortcut-mod=lalt".to_string());
 
     rewrite_config(&context.root, &[("scrcpy_args", vec![arguments.join("|")])])?;
     write_control(&context.root, "restart")?;
     Ok(build_status(&context.root, false)?)
 }
 
+#[tauri::command]
+fn toggle_screen(context: State<'_, ManagerContext>) -> Result<Value, String> {
+    let supervisor_status = read_supervisor_status(&context.root);
+    let process_id = supervisor_status
+        .get("scrcpy_pid")
+        .and_then(Value::as_u64)
+        .and_then(|value| u32::try_from(value).ok())
+        .ok_or_else(|| "Scrcpy 尚未运行，无法实时切换手机屏幕".to_string())?;
+    let config = load_config(&context.root)?;
+    let mut arguments = config.scrcpy_args;
+    let currently_off = arguments
+        .iter()
+        .any(|argument| argument == "--turn-screen-off");
+
+    send_scrcpy_screen_shortcut(process_id)?;
+
+    arguments.retain(|argument| {
+        argument != "--turn-screen-off" && !argument.starts_with("--shortcut-mod=")
+    });
+    if !currently_off {
+        arguments.push("--turn-screen-off".to_string());
+    }
+    arguments.push("--shortcut-mod=lalt".to_string());
+    rewrite_config(&context.root, &[("scrcpy_args", vec![arguments.join("|")])])?;
+    Ok(build_status(&context.root, false)?)
+}
 #[tauri::command]
 fn trust_current_network(context: State<'_, ManagerContext>) -> Result<Value, String> {
     let status = read_supervisor_status(&context.root);
@@ -745,6 +908,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_status,
             update_settings,
+            toggle_screen,
             trust_current_network,
             remove_trusted_network,
             bind_current_phone,

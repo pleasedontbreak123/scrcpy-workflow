@@ -25,6 +25,14 @@
   const dash = (value) => value === null || value === undefined || value === '' ? '—' : escapeHtml(value);
   const help = (text) => `<span class="help-dot" tabindex="0" aria-label="${escapeHtml(text)}" data-tooltip="${escapeHtml(text)}">i</span>`;
   const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  function showToast(message, kind = '') {
+    const toast = el('toast');
+    if (!toast) return;
+    toast.textContent = message;
+    toast.className = `toast show ${kind}`;
+    clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(() => { toast.className = 'toast'; }, 3000);
+  }
 
   // Lucide static icons (ISC License): smartphone, wifi, cpu, activity, trash-2.
   const icons = {
@@ -133,10 +141,14 @@
     const transport = String(phone.adbSerial || '').includes(':') ? '局域网 ADB' : 'Android 17 ADB Wi‑Fi';
     const boundLabel = phone.bound ? '<span class="tag tag-good">已绑定</span>' : '<span class="tag tag-warn">未绑定</span>';
     const trustedLabel = phone.networkTrusted ? '<span class="tag tag-good">可信</span>' : '<span class="tag tag-warn">未信任</span>';
+    const screenOff = Boolean(status.settings.turnScreenOff);
+    const screenRunning = Boolean(runtime.scrcpy_pid) && status.supervisor?.running;
+    const screenTag = `<span class="tag ${screenOff ? 'tag-warn' : 'tag-good'}">${screenOff ? '屏幕关闭' : '屏幕开启'}</span>`;
+    const screenButton = `<button class="btn" data-action="toggle-screen" data-tooltip="${screenOff ? '通过当前 Scrcpy 会话打开手机物理屏幕' : '通过当前 Scrcpy 会话关闭手机物理屏幕'}" ${screenRunning ? '' : 'disabled'}>${screenOff ? '打开物理屏幕' : '关闭物理屏幕'}</button>`;
     el('phone-card').innerHTML = `${head}
       <p class="group-title">设备</p>
       <div class="boxed-list">
-        <div class="list-row"><div class="row-icon">${icons.phone}</div><div class="row-copy"><div class="row-title">${escapeHtml(phone.manufacturer)} ${escapeHtml(phone.model)}${help(`硬件序列号 ${phone.hardwareSerial}\nADB ${phone.adbSerial}`)}</div></div><div class="row-trailing">${boundLabel}${trustedLabel}</div></div>
+        <div class="list-row"><div class="row-icon">${icons.phone}</div><div class="row-copy"><div class="row-title">${escapeHtml(phone.manufacturer)} ${escapeHtml(phone.model)}${help(`硬件序列号 ${phone.hardwareSerial}\nADB ${phone.adbSerial}`)}</div></div><div class="row-trailing">${boundLabel}${trustedLabel}${screenTag}</div></div>
         <div class="list-row"><div class="row-copy"><div class="row-title">Android</div></div><span class="row-value">${dash(phone.android)}</span></div>
         <div class="list-row"><div class="row-copy"><div class="row-title">电池</div></div><span class="row-value">${escapeHtml(battery)}</span></div>
         <div class="list-row"><div class="row-copy"><div class="row-title">局域网地址</div></div><span class="row-value">${dash(phone.wifiIp)}</span></div>
@@ -144,6 +156,7 @@
       </div>
       <div class="page-actions">
         ${phone.bound ? '<button class="btn btn-primary" data-supervisor="restart" data-tooltip="重启当前 Scrcpy 会话">重启 Scrcpy</button>' : '<button class="btn btn-primary" data-action="bind-current" data-tooltip="将当前手机加入本机白名单">绑定这台手机</button>'}
+        ${screenButton}
         ${runtime.paused ? '<button class="btn" data-supervisor="resume" data-tooltip="恢复自动连接和启动">恢复自动控制</button>' : '<button class="btn" data-supervisor="pause" data-tooltip="暂停自动连接和启动">暂停自动控制</button>'}
         <button class="btn" data-supervisor="reconnect" data-tooltip="立即执行 mDNS 自动重连">重新连接</button>
         ${phone.bound ? '<button class="btn btn-danger" data-action="unbind-phone" data-tooltip="移除本机保存的手机硬件序列号">取消绑定</button>' : ''}
@@ -183,7 +196,6 @@
       <form id="settings-form" class="settings-form">
         <p class="group-title">行为与隐私</p>
         <div class="boxed-list">
-          <label class="list-row switch-row"><div class="row-copy"><div class="row-title">启动后关闭物理屏幕${help('保留镜像与输入，仅关闭手机面板显示。')}</div></div><input class="switch" id="setting-screen-off" type="checkbox" ${settings.turnScreenOff ? 'checked' : ''}></label>
           <label class="list-row switch-row"><div class="row-copy"><div class="row-title">充电时保持唤醒${help('配合息屏功能，减少休眠和自动锁定。')}</div></div><input class="switch" id="setting-stay-awake" type="checkbox" ${settings.stayAwake ? 'checked' : ''}></label>
           <label class="list-row switch-row"><div class="row-copy"><div class="row-title">自动同步剪贴板${help('允许电脑与手机共享剪贴板，默认关闭。')}</div></div><input class="switch" id="setting-clipboard" type="checkbox" ${settings.clipboardSync ? 'checked' : ''}></label>
           <label class="list-row switch-row"><div class="row-copy"><div class="row-title">传输音频${help('传输手机音频会增加带宽占用，默认关闭。')}</div></div><input class="switch" id="setting-audio" type="checkbox" ${settings.audio ? 'checked' : ''}></label>
@@ -322,7 +334,6 @@
     event.preventDefault();
     const button = event.target.querySelector('button[type="submit"]');
     const settings = {
-      turnScreenOff: el('setting-screen-off').checked,
       stayAwake: el('setting-stay-awake').checked,
       clipboardSync: el('setting-clipboard').checked,
       audio: el('setting-audio').checked,
@@ -370,7 +381,10 @@
 
     const action = button.dataset.action;
     if (!action) return;
-    if (action === 'toggle-theme') {
+    if (action === 'toggle-screen') {
+      const screenOff = Boolean(state.status?.settings?.turnScreenOff);
+      perform(button, () => invoke('toggle_screen'), screenOff ? '手机物理屏幕已打开' : '手机物理屏幕已关闭');
+    } else if (action === 'toggle-theme') {
       applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
     } else if (action === 'refresh') {
       refresh(true);
