@@ -6,13 +6,20 @@ All notable changes to Scrcpy Workflow are documented in this file.
 
 ### Added
 
-- Real-time phone physical-screen toggle in the paired-phone page using Scrcpy's
-  deterministic `Alt+P` (`MOD+p`) shortcut; the operation does not restart the
-  current Scrcpy session.
+- Real-time phone physical-screen control in the paired-phone page using
+  Scrcpy's dedicated display-power shortcuts: `Alt+O` (`MOD+O`) turns the
+  physical display off and `Alt+Shift+O` (`MOD+Shift+O`) turns it on without
+  restarting the current Scrcpy session.
+- Live screen state is read from Android SurfaceFlinger `powerMode`; the button
+  label and state tag follow the phone instead of the saved launch flag.
 - Persistent `scrcpy_args` memory for the live screen state, fixed shortcut
   modifier, resolution, frame rate, bitrate, privacy switches, and wake policy.
+- Screen state is persisted only after Android reports the requested
+  `powerMode`; saving other settings also refreshes the stored real state.
 
 ### Fixed
+
+- Removed the incorrect `Alt+P` power-key implementation that could lock the phone and desynchronize the UI state.
 
 - Restored action toast feedback after the help-tooltip refactor.
 

@@ -141,7 +141,7 @@
     const transport = String(phone.adbSerial || '').includes(':') ? '局域网 ADB' : 'Android 17 ADB Wi‑Fi';
     const boundLabel = phone.bound ? '<span class="tag tag-good">已绑定</span>' : '<span class="tag tag-warn">未绑定</span>';
     const trustedLabel = phone.networkTrusted ? '<span class="tag tag-good">可信</span>' : '<span class="tag tag-warn">未信任</span>';
-    const screenOff = Boolean(status.settings.turnScreenOff);
+    const screenOff = typeof phone.screenOff === 'boolean' ? phone.screenOff : Boolean(status.settings.turnScreenOff);
     const screenRunning = Boolean(runtime.scrcpy_pid) && status.supervisor?.running;
     const screenTag = `<span class="tag ${screenOff ? 'tag-warn' : 'tag-good'}">${screenOff ? '屏幕关闭' : '屏幕开启'}</span>`;
     const screenButton = `<button class="btn" data-action="toggle-screen" data-tooltip="${screenOff ? '通过当前 Scrcpy 会话打开手机物理屏幕' : '通过当前 Scrcpy 会话关闭手机物理屏幕'}" ${screenRunning ? '' : 'disabled'}>${screenOff ? '打开物理屏幕' : '关闭物理屏幕'}</button>`;
@@ -382,7 +382,7 @@
     const action = button.dataset.action;
     if (!action) return;
     if (action === 'toggle-screen') {
-      const screenOff = Boolean(state.status?.settings?.turnScreenOff);
+      const screenOff = Boolean(state.status?.phone?.screenOff ?? state.status?.settings?.turnScreenOff);
       perform(button, () => invoke('toggle_screen'), screenOff ? '手机物理屏幕已打开' : '手机物理屏幕已关闭');
     } else if (action === 'toggle-theme') {
       applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');

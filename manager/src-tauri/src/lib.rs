@@ -14,7 +14,8 @@ const UPSTREAM_VERSION: &str = "v5.2";
 const INPUT_KEYBOARD: u32 = 1;
 const KEYEVENTF_KEYUP: u32 = 0x0002;
 const VK_MENU: u16 = 0x12;
-const VK_P: u16 = 0x50;
+const VK_O: u16 = 0x4f;
+const VK_SHIFT: u16 = 0x10;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -109,7 +110,7 @@ fn keyboard_input(virtual_key: u16, flags: u32) -> WindowsInput {
     }
 }
 
-fn send_scrcpy_screen_shortcut(process_id: u32) -> Result<(), String> {
+fn send_scrcpy_display_shortcut(process_id: u32, turn_off: bool) -> Result<(), String> {
     let target = find_visible_window(process_id)
         .ok_or_else(|| "找不到当前 Scrcpy 窗口，无法实时切换手机屏幕".to_string())?;
     unsafe {
@@ -121,12 +122,17 @@ fn send_scrcpy_screen_shortcut(process_id: u32) -> Result<(), String> {
             return Err("无法激活 Scrcpy 窗口以发送实时屏幕控制".to_string());
         }
         std::thread::sleep(std::time::Duration::from_millis(60));
-        let inputs = [
-            keyboard_input(VK_MENU, 0),
-            keyboard_input(VK_P, 0),
-            keyboard_input(VK_P, KEYEVENTF_KEYUP),
-            keyboard_input(VK_MENU, KEYEVENTF_KEYUP),
-        ];
+        let mut inputs = Vec::with_capacity(6);
+        inputs.push(keyboard_input(VK_MENU, 0));
+        if !turn_off {
+            inputs.push(keyboard_input(VK_SHIFT, 0));
+        }
+        inputs.push(keyboard_input(VK_O, 0));
+        inputs.push(keyboard_input(VK_O, KEYEVENTF_KEYUP));
+        if !turn_off {
+            inputs.push(keyboard_input(VK_SHIFT, KEYEVENTF_KEYUP));
+        }
+        inputs.push(keyboard_input(VK_MENU, KEYEVENTF_KEYUP));
         let sent = SendInput(
             inputs.len() as u32,
             inputs.as_ptr(),
@@ -137,7 +143,7 @@ fn send_scrcpy_screen_shortcut(process_id: u32) -> Result<(), String> {
             SetForegroundWindow(previous);
         }
         if sent != inputs.len() as u32 {
-            return Err("Windows 未能向 Scrcpy 发送屏幕切换快捷键".to_string());
+            return Err("Windows 未能向 Scrcpy 发送显示电源快捷键".to_string());
         }
     }
     Ok(())
@@ -186,7 +192,6 @@ struct WorkflowConfig {
     scrcpy_args: Vec<String>,
     trusted_networks: Vec<TrustedNetwork>,
 }
-
 fn discover_root() -> Result<PathBuf, String> {
     if let Ok(root) = env::var("SCRCPY_WORKFLOW_ROOT") {
         let path = PathBuf::from(root);
@@ -439,8 +444,39 @@ fn parse_wlan_subnet(route: &str) -> Option<String> {
         .filter(|token| token.contains('/') && token.contains('.'))
         .map(str::to_string)
 }
+fn parse_display_power_off(surface_flinger: &str) -> Option<bool> {
+    surface_flinger.lines().find_map(|line| {
+        let value = line.trim().strip_prefix("powerMode=")?;
+        let normalized = value.trim().to_ascii_lowercase();
+        Some(matches!(
+            normalized.as_str(),
+            "off" | "doze" | "dozesuspend" | "doze_suspend"
+        ))
+    })
+}
+
+fn query_display_power_off(
+    root: &Path,
+    config: &WorkflowConfig,
+    adb_serial: &str,
+) -> Result<bool, String> {
+    let output = adb_output(
+        root,
+        config,
+        &[
+            "-s",
+            adb_serial,
+            "shell",
+            "dumpsys",
+            "SurfaceFlinger",
+            "--displays",
+        ],
+    )?;
+    parse_display_power_off(&output)
+        .ok_or_else(|| "手机没有返回 SurfaceFlinger powerMode 状态".to_string())
+}
 fn probe_phone(root: &Path, config: &WorkflowConfig, adb_serial: &str) -> Value {
-    let script = "echo __SCRCPY_HARDWARE__; getprop ro.serialno; echo __SCRCPY_MANUFACTURER__; getprop ro.product.manufacturer; echo __SCRCPY_MODEL__; getprop ro.product.model; echo __SCRCPY_ANDROID__; getprop ro.build.version.release; echo __SCRCPY_BATTERY__; dumpsys battery; echo __SCRCPY_WIFI__; cmd wifi status; echo __SCRCPY_ROUTE__; ip route";
+    let script = "echo __SCRCPY_HARDWARE__; getprop ro.serialno; echo __SCRCPY_MANUFACTURER__; getprop ro.product.manufacturer; echo __SCRCPY_MODEL__; getprop ro.product.model; echo __SCRCPY_ANDROID__; getprop ro.build.version.release; echo __SCRCPY_BATTERY__; dumpsys battery; echo __SCRCPY_WIFI__; cmd wifi status; echo __SCRCPY_ROUTE__; ip route; echo __SCRCPY_DISPLAY_POWER__; dumpsys SurfaceFlinger --displays";
     let output = adb_output(root, config, &["-s", adb_serial, "shell", script]).unwrap_or_default();
     let hardware_serial = section(
         &output,
@@ -460,7 +496,13 @@ fn probe_phone(root: &Path, config: &WorkflowConfig, adb_serial: &str) -> Value 
         .to_string();
     let battery_text = section(&output, "__SCRCPY_BATTERY__", Some("__SCRCPY_WIFI__"));
     let wifi = section(&output, "__SCRCPY_WIFI__", Some("__SCRCPY_ROUTE__"));
-    let route = section(&output, "__SCRCPY_ROUTE__", None);
+    let route = section(
+        &output,
+        "__SCRCPY_ROUTE__",
+        Some("__SCRCPY_DISPLAY_POWER__"),
+    );
+    let display_power = section(&output, "__SCRCPY_DISPLAY_POWER__", None);
+    let screen_off = parse_display_power_off(display_power);
     let ssid = parse_ssid(wifi);
     let ip = parse_ip(wifi);
     let subnet = parse_wlan_subnet(route);
@@ -483,6 +525,7 @@ fn probe_phone(root: &Path, config: &WorkflowConfig, adb_serial: &str) -> Value 
         "wifiIp": ip,
         "subnet": subnet,
         "networkTrusted": trusted,
+        "screenOff": screen_off,
         "bound": config.device_serial.as_deref() == Some(hardware_serial.as_str())
     })
 }
@@ -624,10 +667,17 @@ fn update_settings(
         return Err("帧率必须在 30–120 之间".to_string());
     }
     let current_config = load_config(&context.root)?;
-    let screen_off = current_config
-        .scrcpy_args
-        .iter()
-        .any(|argument| argument == "--turn-screen-off");
+    let supervisor_status = read_supervisor_status(&context.root);
+    let actual_screen_off = supervisor_status
+        .get("adb_serial")
+        .and_then(Value::as_str)
+        .and_then(|serial| query_display_power_off(&context.root, &current_config, serial).ok());
+    let screen_off = actual_screen_off.unwrap_or_else(|| {
+        current_config
+            .scrcpy_args
+            .iter()
+            .any(|argument| argument == "--turn-screen-off")
+    });
 
     let numeric_bitrate = settings
         .video_bit_rate
@@ -668,18 +718,38 @@ fn toggle_screen(context: State<'_, ManagerContext>) -> Result<Value, String> {
         .and_then(Value::as_u64)
         .and_then(|value| u32::try_from(value).ok())
         .ok_or_else(|| "Scrcpy 尚未运行，无法实时切换手机屏幕".to_string())?;
+    let adb_serial = supervisor_status
+        .get("adb_serial")
+        .and_then(Value::as_str)
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| "当前没有可查询显示状态的已绑定手机".to_string())?;
     let config = load_config(&context.root)?;
+    let currently_off = query_display_power_off(&context.root, &config, adb_serial)?;
+    let desired_off = !currently_off;
+
+    send_scrcpy_display_shortcut(process_id, desired_off)?;
+
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(1800);
+    let mut confirmed = false;
+    while std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(120));
+        if query_display_power_off(&context.root, &config, adb_serial)? == desired_off {
+            confirmed = true;
+            break;
+        }
+    }
+    if !confirmed {
+        return Err(format!(
+            "已向 Scrcpy 发送显示电源切换，但手机 powerMode 未同步为 {}",
+            if desired_off { "Off" } else { "Normal" }
+        ));
+    }
+
     let mut arguments = config.scrcpy_args;
-    let currently_off = arguments
-        .iter()
-        .any(|argument| argument == "--turn-screen-off");
-
-    send_scrcpy_screen_shortcut(process_id)?;
-
     arguments.retain(|argument| {
         argument != "--turn-screen-off" && !argument.starts_with("--shortcut-mod=")
     });
-    if !currently_off {
+    if desired_off {
         arguments.push("--turn-screen-off".to_string());
     }
     arguments.push("--shortcut-mod=lalt".to_string());
@@ -848,6 +918,22 @@ mod tests {
         assert_eq!(section(output, "__C__", None).trim(), "value-c");
     }
 
+    #[test]
+    fn parses_surfaceflinger_display_power_modes() {
+        assert_eq!(
+            parse_display_power_off("Display 1\npowerMode=Off\n"),
+            Some(true)
+        );
+        assert_eq!(
+            parse_display_power_off("Display 1\npowerMode=Normal\n"),
+            Some(false)
+        );
+        assert_eq!(
+            parse_display_power_off("Display 1\npowerMode=Doze\n"),
+            Some(true)
+        );
+        assert_eq!(parse_display_power_off("Display 1\n"), None);
+    }
     #[test]
     fn rewrites_and_reloads_trusted_networks() {
         let root = env::temp_dir().join(format!("scrcpy-manager-test-{}", std::process::id()));
