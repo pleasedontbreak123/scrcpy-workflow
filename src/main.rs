@@ -48,6 +48,7 @@ struct Config {
     adb_path: PathBuf,
     scrcpy_path: PathBuf,
     scrcpy_args: Vec<String>,
+    auto_connect: bool,
     trusted_networks: Vec<(String, String)>,
     poll_interval: Duration,
     restart_delay: Duration,
@@ -101,6 +102,8 @@ impl Config {
             .map(str::to_string)
             .collect();
 
+        let auto_connect = matches!(get("auto_connect").as_deref(), Some("true" | "1" | "yes"));
+
         let poll_ms = parse_u64(get("poll_ms").as_deref(), 1500, 250, 60_000)?;
         let restart_delay_ms = parse_u64(get("restart_delay_ms").as_deref(), 3000, 500, 120_000)?;
 
@@ -112,6 +115,7 @@ impl Config {
             adb_path: resolve_path(&base_dir, &adb),
             scrcpy_path: resolve_path(&base_dir, &scrcpy),
             scrcpy_args,
+            auto_connect,
             trusted_networks,
             device_serial,
             poll_interval: Duration::from_millis(poll_ms),
@@ -526,7 +530,7 @@ fn main() {
     let mut hardware_cache: Vec<(String, String)> = Vec::new();
     let mut next_discovery_at = Instant::now();
     let mut last_mdns_endpoint = String::new();
-    let mut paused = false;
+    let mut paused = !config.auto_connect;
     let mut network_trusted = false;
     let mut current_ssid: Option<String> = None;
     let mut current_subnet: Option<String> = None;
@@ -544,7 +548,7 @@ fn main() {
                         Err(error) => log.write(&format!("configuration reload failed: {error}")),
                     }
                     if command == "restart" {
-                        paused = false;
+                        paused = !config.auto_connect;
                         if let Some(mut running) = child.take() {
                             stop_child(&mut running, &log, "manager restart");
                         }
@@ -558,6 +562,18 @@ fn main() {
                     } else {
                         log.write("manager reloaded configuration");
                     }
+                }
+                "connect" => {
+                    match Config::load(config.base_dir.clone()) {
+                        Ok(loaded) => config = loaded,
+                        Err(error) => log.write(&format!("configuration reload failed: {error}")),
+                    }
+                    paused = false;
+                    active_serial = None;
+                    retry_at = None;
+                    disconnected_at = None;
+                    next_discovery_at = Instant::now();
+                    log.write("manager enabled phone connection");
                 }
                 "pause" | "stop" => {
                     paused = true;

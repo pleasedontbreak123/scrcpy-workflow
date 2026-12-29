@@ -190,6 +190,7 @@ struct WorkflowConfig {
     adb: String,
     scrcpy: String,
     scrcpy_args: Vec<String>,
+    auto_connect: bool,
     trusted_networks: Vec<TrustedNetwork>,
 }
 fn discover_root() -> Result<PathBuf, String> {
@@ -285,6 +286,10 @@ fn load_config(root: &Path) -> Result<WorkflowConfig, String> {
                 .collect()
         })
         .unwrap_or_default();
+    let auto_connect = matches!(
+        values.get("auto_connect").map(String::as_str),
+        Some("true" | "1" | "yes")
+    );
     let device_serial = values
         .get("device_serial")
         .filter(|value| !value.is_empty())
@@ -295,6 +300,7 @@ fn load_config(root: &Path) -> Result<WorkflowConfig, String> {
         adb,
         scrcpy,
         scrcpy_args,
+        auto_connect,
         trusted_networks,
     })
 }
@@ -581,6 +587,7 @@ fn build_status(root: &Path, started_supervisor: bool) -> Result<Value, String> 
         },
         "config": {
             "deviceSerial": config.device_serial,
+            "autoConnect": config.auto_connect,
             "adbPath": adb_path.to_string_lossy(),
             "scrcpyPath": scrcpy_path.to_string_lossy(),
             "scrcpyArgs": config.scrcpy_args,
@@ -710,6 +717,24 @@ fn update_settings(
     Ok(build_status(&context.root, false)?)
 }
 
+#[tauri::command]
+fn set_connection_enabled(
+    context: State<'_, ManagerContext>,
+    enabled: bool,
+) -> Result<Value, String> {
+    rewrite_config(
+        &context.root,
+        &[("auto_connect", vec![enabled.to_string()])],
+    )?;
+    if enabled {
+        ensure_supervisor(&context.root)?;
+        write_control(&context.root, "connect")?;
+    } else {
+        write_control(&context.root, "disconnect")?;
+    }
+    std::thread::sleep(std::time::Duration::from_millis(450));
+    build_status(&context.root, false)
+}
 #[tauri::command]
 fn toggle_screen(context: State<'_, ManagerContext>) -> Result<Value, String> {
     let supervisor_status = read_supervisor_status(&context.root);
@@ -870,6 +895,7 @@ mod tests {
             device_serial: Some("device-1".to_string()),
             adb: "adb.exe".to_string(),
             scrcpy: "scrcpy.exe".to_string(),
+            auto_connect: false,
             scrcpy_args: vec![
                 "--no-clipboard-autosync".to_string(),
                 "--no-audio".to_string(),
@@ -994,6 +1020,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_status,
             update_settings,
+            set_connection_enabled,
             toggle_screen,
             trust_current_network,
             remove_trusted_network,

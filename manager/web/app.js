@@ -73,7 +73,7 @@
     const runtime = status.supervisor?.status || {};
     const phone = status.phone;
     if (!status.supervisor?.running) return { tone: 'danger', text: '守护程序未运行' };
-    if (runtime.paused) return { tone: 'warn', text: '自动控制已暂停' };
+    if (runtime.paused) return { tone: 'warn', text: '手机连接已关闭' };
     if (!phone) return { tone: 'muted', text: '等待手机上线' };
     if (!phone.networkTrusted) return { tone: 'warn', text: '当前网络未信任' };
     if (runtime.scrcpy_pid) return { tone: 'good', text: '手机已连接，链路就绪' };
@@ -113,7 +113,7 @@
         <button class="btn btn-primary" data-view-target="phone" data-tooltip="查看设备详情与绑定操作">管理手机</button>
         <button class="btn" data-view-target="network" data-tooltip="查看当前网络和可信白名单">查看网络</button>
         <button class="btn" data-view-target="engine" data-tooltip="修改 Scrcpy 行为与视频参数">引擎设置</button>
-        ${runtime.paused ? '<button class="btn" data-supervisor="resume" data-tooltip="恢复自动连接和启动">恢复自动控制</button>' : '<button class="btn" data-supervisor="pause" data-tooltip="暂停自动连接和启动">暂停自动控制</button>'}
+        ${status.config.autoConnect ? '<button class="btn" data-action="toggle-connection" data-tooltip="保存关闭状态并停止当前 Scrcpy 会话">断开手机</button>' : '<button class="btn btn-primary" data-action="toggle-connection" data-tooltip="保存开启状态并立即连接手机">连接手机</button>'}
         <button class="btn" data-supervisor="restart" data-tooltip="关闭后重新启动当前 Scrcpy 会话">重启 Scrcpy</button>
       </div>`;
   }
@@ -126,14 +126,16 @@
     const phone = status.phone;
     const runtime = status.supervisor?.status || {};
     const configuredSerial = status.config.deviceSerial;
-    const phoneTag = !status.supervisor?.running ? '<span class="tag tag-warn">服务离线</span>' : runtime.paused ? '<span class="tag tag-warn">已暂停</span>' : runtime.scrcpy_pid ? '<span class="tag tag-good">已接入</span>' : '<span class="tag">待机</span>';
+    const phoneTag = !status.supervisor?.running ? '<span class="tag tag-warn">服务离线</span>' : runtime.paused ? '<span class="tag tag-warn">未连接</span>' : runtime.scrcpy_pid ? '<span class="tag tag-good">已接入</span>' : '<span class="tag">待机</span>';
+    const connectionEnabled = Boolean(status.config.autoConnect);
+    const connectionRow = `<p class="group-title">连接</p><div class="boxed-list"><label class="list-row switch-row"><div class="row-copy"><div class="row-title">连接手机${help('开启后立即连接并启动 Scrcpy；关闭后停止连接并记住该状态。')}</div></div><input class="switch" id="connection-toggle" type="checkbox" ${connectionEnabled ? 'checked' : ''}></label></div>`;
     const head = sectionHead('01', icons.phone, '配对手机', '', phoneTag);
 
     if (!phone) {
       const tip = configuredSerial ? '保持手机处于已授权且可发现的受信任网络上。' : '手机上线并完成 ADB 配对后会显示在这里。';
       const title = configuredSerial ? `等待 ${escapeHtml(configuredSerial)} 上线` : '尚未绑定手机';
       const actions = configuredSerial ? '<div class="page-actions"><button class="btn btn-danger" data-action="unbind-phone" data-tooltip="移除本机保存的手机硬件序列号">取消本地绑定</button><button class="btn" data-supervisor="reconnect" data-tooltip="立即执行 mDNS 自动重连">尝试重连</button></div>' : '';
-      el('phone-card').innerHTML = `${head}<p class="group-title">设备</p><div class="boxed-list"><div class="list-row"><div class="row-icon">${icons.phone}</div><div class="row-copy"><div class="row-title">${title}${help(tip)}</div></div></div></div>${actions}`;
+      el('phone-card').innerHTML = `${head}${connectionRow}<p class="group-title">设备</p><div class="boxed-list"><div class="list-row"><div class="row-icon">${icons.phone}</div><div class="row-copy"><div class="row-title">${title}${help(tip)}</div></div></div></div>${actions}`;
       return;
     }
 
@@ -146,6 +148,7 @@
     const screenTag = `<span class="tag ${screenOff ? 'tag-warn' : 'tag-good'}">${screenOff ? '屏幕关闭' : '屏幕开启'}</span>`;
     const screenButton = `<button class="btn" data-action="toggle-screen" data-tooltip="${screenOff ? '通过当前 Scrcpy 会话打开手机物理屏幕' : '通过当前 Scrcpy 会话关闭手机物理屏幕'}" ${screenRunning ? '' : 'disabled'}>${screenOff ? '打开物理屏幕' : '关闭物理屏幕'}</button>`;
     el('phone-card').innerHTML = `${head}
+      ${connectionRow}
       <p class="group-title">设备</p>
       <div class="boxed-list">
         <div class="list-row"><div class="row-icon">${icons.phone}</div><div class="row-copy"><div class="row-title">${escapeHtml(phone.manufacturer)} ${escapeHtml(phone.model)}${help(`硬件序列号 ${phone.hardwareSerial}\nADB ${phone.adbSerial}`)}</div></div><div class="row-trailing">${boundLabel}${trustedLabel}${screenTag}</div></div>
@@ -157,7 +160,6 @@
       <div class="page-actions">
         ${phone.bound ? '<button class="btn btn-primary" data-supervisor="restart" data-tooltip="重启当前 Scrcpy 会话">重启 Scrcpy</button>' : '<button class="btn btn-primary" data-action="bind-current" data-tooltip="将当前手机加入本机白名单">绑定这台手机</button>'}
         ${screenButton}
-        ${runtime.paused ? '<button class="btn" data-supervisor="resume" data-tooltip="恢复自动连接和启动">恢复自动控制</button>' : '<button class="btn" data-supervisor="pause" data-tooltip="暂停自动连接和启动">暂停自动控制</button>'}
         <button class="btn" data-supervisor="reconnect" data-tooltip="立即执行 mDNS 自动重连">重新连接</button>
         ${phone.bound ? '<button class="btn btn-danger" data-action="unbind-phone" data-tooltip="移除本机保存的手机硬件序列号">取消绑定</button>' : ''}
       </div>`;
@@ -186,13 +188,11 @@
     const settings = status.settings;
     const core = status.core;
     const runtime = status.supervisor?.status || {};
-    const pauseButton = runtime.paused
-      ? '<button class="btn btn-primary btn-small" data-supervisor="resume" data-tooltip="恢复自动连接和启动">恢复</button>'
-      : '<button class="btn btn-small" data-supervisor="pause" data-tooltip="暂停自动连接和启动">暂停</button>';
+    const scrcpyRunning = Boolean(runtime.scrcpy_pid) && status.supervisor?.running;
     el('engine-card').innerHTML = `
       ${sectionHead('03', icons.engine, 'Scrcpy 引擎', '')}
       <p class="group-title">核心</p>
-      <div class="boxed-list"><div class="list-row"><div class="row-icon">${icons.engine}</div><div class="row-copy"><div class="row-title">Scrcpy ${escapeHtml(core.version)}${help(`${core.sourcePath}\n提交 ${core.upstreamCommit}`)}</div></div><div class="row-trailing"><button class="btn btn-small" data-supervisor="restart" data-tooltip="重启当前 Scrcpy 会话">重启</button>${pauseButton}</div></div></div>
+      <div class="boxed-list"><div class="list-row"><div class="row-icon">${icons.engine}</div><div class="row-copy"><div class="row-title">Scrcpy ${escapeHtml(core.version)}${help(`${core.sourcePath}\n提交 ${core.upstreamCommit}`)}</div></div><div class="row-trailing"><button class="btn btn-small" data-supervisor="restart" data-tooltip="重启当前 Scrcpy 会话" ${scrcpyRunning ? '' : 'disabled'}>重启</button></div></div></div>
       <form id="settings-form" class="settings-form">
         <p class="group-title">行为与隐私</p>
         <div class="boxed-list">
@@ -275,6 +275,12 @@
   }
 
   document.addEventListener('change', (event) => {
+    if (event.target.id === 'connection-toggle') {
+      const checkbox = event.target;
+      const enabled = checkbox.checked;
+      perform(checkbox, () => invoke('set_connection_enabled', { enabled }), enabled ? '手机连接已开启' : '手机连接已关闭');
+      return;
+    }
     if (event.target.closest('#settings-form')) {
       state.settingsDirty = true;
     }
@@ -381,7 +387,10 @@
 
     const action = button.dataset.action;
     if (!action) return;
-    if (action === 'toggle-screen') {
+    if (action === 'toggle-connection') {
+      const enabled = !Boolean(state.status?.config?.autoConnect);
+      perform(button, () => invoke('set_connection_enabled', { enabled }), enabled ? '手机连接已开启' : '手机连接已关闭');
+    } else if (action === 'toggle-screen') {
       const screenOff = Boolean(state.status?.phone?.screenOff ?? state.status?.settings?.turnScreenOff);
       perform(button, () => invoke('toggle_screen'), screenOff ? '手机物理屏幕已打开' : '手机物理屏幕已关闭');
     } else if (action === 'toggle-theme') {

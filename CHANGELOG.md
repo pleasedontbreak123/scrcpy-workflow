@@ -6,6 +6,7 @@ All notable changes to Scrcpy Workflow are documented in this file.
 
 ### Added
 
+- Explicit persistent connection switch in the paired-phone page. New installations default to disconnected; enabling connects immediately, and disabling stops Scrcpy while preserving pairing and configuration.
 - Real-time phone physical-screen control in the paired-phone page using
   Scrcpy's dedicated display-power shortcuts: `Alt+O` (`MOD+O`) turns the
   physical display off and `Alt+Shift+O` (`MOD+Shift+O`) turns it on without
